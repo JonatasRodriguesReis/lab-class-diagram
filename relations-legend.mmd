@@ -1,0 +1,13 @@
+%% Legend of the six UML relations, in Mermaid syntax.
+%% Each pair is independent so the lines never cross.
+classDiagram
+    direction LR
+
+    Parent <|-- Child : generalization (extends)
+    Contract <|.. Implementation : realization (implements)
+    Whole *-- Part : composition (owns, dies with it)
+    Holder o-- Held : aggregation (injected dependency)
+    Source --> Target : association (stored reference)
+    Client ..> Supplier : dependency (parameter / return / new)
+
+    Order "1" *-- "1..*" OrderItem : multiplicity on both ends

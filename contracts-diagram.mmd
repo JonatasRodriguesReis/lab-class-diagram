@@ -1,0 +1,63 @@
+%% Products module - data shapes crossing the boundary.
+%% Split out of class-diagram.mmd on purpose: DTOs and entities answer a
+%% different question than the layering does. ProductService appears as a
+%% collapsed box (no members) only to anchor the dependency arrows.
+classDiagram
+    direction LR
+
+    class ProductService {
+        <<interface>>
+    }
+
+    %% ============ Inbound DTOs ============
+    class CreateProductDto {
+        +string sku
+        +string name
+        +number price
+        +string[] tags
+    }
+
+    class UpdateProductDto {
+        +string name
+        +number price
+    }
+
+    %% ============ Outbound DTO ============
+    class ProductResponseDto {
+        +string id
+        +string name
+        +number price
+        +fromEntity(product)$ ProductResponseDto
+    }
+
+    %% ============ Domain model ============
+    class Product {
+        +string id
+        +string sku
+        +string name
+        +number price
+        +string[] tags
+        +ProductStatus status
+        -Date createdAt
+        #number version
+        +isAvailable() boolean
+    }
+
+    class ProductStatus {
+        <<enumeration>>
+        DRAFT
+        PUBLISHED
+        ARCHIVED
+    }
+
+    class Category {
+        +string id
+        +string name
+    }
+
+    ProductService ..> CreateProductDto : consumes
+    ProductService ..> UpdateProductDto : consumes
+    ProductService ..> ProductResponseDto : produces
+    ProductResponseDto ..> Product : maps from
+    Product *-- ProductStatus : has
+    Product "0..*" --> "1" Category : belongs to

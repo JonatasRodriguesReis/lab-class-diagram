@@ -1,0 +1,102 @@
+%% Products module - structural view.
+%% Every injection arrow lands on an interface; only the composition
+%% root (ProductModule) is allowed to touch the implementation classes.
+%% Boxes stereotyped "external" live outside the module: inherited bases
+%% keep their declarations, injected services show only what is called.
+classDiagram
+    direction LR
+
+    %% ============ Outside the module ============
+    %% Inherited bases keep their declarations; the external service shows
+    %% only the methods this module actually calls.
+    class Repository~T~ {
+        <<external interface>>
+        +findById(id) Promise~T~
+        +findAll(filter) Promise~T[]~
+        +create(data) Promise~T~
+        +update(id, data) Promise~T~
+        +delete(id) Promise~boolean~
+    }
+
+    class BaseRepository~T~ {
+        <<external abstract>>
+        #Collection~T~ collection
+        #Logger logger
+        +findById(id) Promise~T~
+        +create(data) Promise~T~
+        #toDomain(doc)* T
+    }
+
+    class InventoryService {
+        <<external service>>
+        +getStock(sku) Promise~number~
+        +reserve(sku, qty) Promise~boolean~
+    }
+
+    %% ============ Persistence layer ============
+    class ProductRepository {
+        <<interface>>
+        +findBySku(sku) Promise~Product~
+        +findOutOfStock() Promise~Product[]~
+    }
+
+    class MongoProductRepository {
+        -ProductModel model
+        +findBySku(sku) Promise~Product~
+        +findOutOfStock() Promise~Product[]~
+        #toDomain(doc) Product
+    }
+
+    %% ============ Application layer ============
+    class ProductService {
+        <<interface>>
+        +create(dto) Promise~ProductResponseDto~
+        +update(id, dto) Promise~ProductResponseDto~
+        +findOne(id) Promise~ProductResponseDto~
+    }
+
+    class ProductServiceImpl {
+        -ProductRepository repository
+        +create(dto) Promise~ProductResponseDto~
+        +update(id, dto) Promise~ProductResponseDto~
+        +findOne(id) Promise~ProductResponseDto~
+    }
+
+    %% ============ HTTP layer ============
+    class ProductController {
+        <<interface>>
+        +postProduct(req, res) Promise~void~
+        +patchProduct(req, res) Promise~void~
+        +getProduct(req, res) Promise~void~
+    }
+
+    class ProductControllerImpl {
+        -ProductService service
+        +postProduct(req, res) Promise~void~
+        +patchProduct(req, res) Promise~void~
+        +getProduct(req, res) Promise~void~
+    }
+
+    %% ============ Composition root ============
+    class ProductModule {
+        <<composition root>>
+        +register(container)$ void
+    }
+
+    %% ============ Inheritance and realization ============
+    Repository~T~ <|.. BaseRepository~T~ : implements
+    Repository~T~ <|-- ProductRepository : extends (T = Product)
+    BaseRepository~T~ <|-- MongoProductRepository : extends (T = Product)
+    ProductRepository <|.. MongoProductRepository : implements
+    ProductService <|.. ProductServiceImpl : implements
+    ProductController <|.. ProductControllerImpl : implements
+
+    %% ============ Injection (always onto the contract) ============
+    ProductControllerImpl o-- ProductService : injected (DI)
+    ProductServiceImpl o-- ProductRepository : injected (DI)
+    ProductServiceImpl o-- InventoryService : injected (other module)
+
+    %% ============ Wiring (the only edges touching implementations) ============
+    ProductModule ..> ProductControllerImpl : instantiates
+    ProductModule ..> ProductServiceImpl : instantiates
+    ProductModule ..> MongoProductRepository : instantiates

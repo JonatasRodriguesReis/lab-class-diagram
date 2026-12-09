@@ -1,0 +1,46 @@
+%% POST /products - create a product.
+%% One diagram per use case, not per module.
+%% Lifelines are runtime objects, so they are the implementations:
+%% the interfaces from class-diagram.mmd do not appear here.
+sequenceDiagram
+    autonumber
+    actor Client
+    participant C as ProductControllerImpl
+    participant S as ProductServiceImpl
+    participant I as InventoryService
+    participant R as MongoProductRepository
+    participant DB as MongoDB
+
+    Client->>C: POST /products (CreateProductDto)
+    activate C
+    C->>C: validate(dto)
+    C->>S: create(dto)
+    activate S
+
+    S->>I: getStock(sku)
+    activate I
+    I-->>S: available: number
+    deactivate I
+
+    alt enough stock
+        S->>R: create(data)
+        activate R
+        R->>DB: insertOne(doc)
+        activate DB
+        DB-->>R: doc
+        deactivate DB
+        R-->>S: Product
+        deactivate R
+
+        S-)I: reserve(sku, qty)
+        Note right of S: fire-and-forget,<br/>no return expected
+
+        S-->>C: ProductResponseDto
+        C-->>Client: 201 Created
+    else out of stock
+        S-->>C: OutOfStockError
+        C-->>Client: 409 Conflict
+    end
+
+    deactivate S
+    deactivate C
